@@ -258,3 +258,38 @@ def test_kappa_on_quadratic():
     assert r["kappa"] < 1e-5
     r2 = conjugacy(model, [model.x], loss, batch, [u], [u])
     assert abs(r2["kappa"] - 1) < 1e-5
+
+
+# --------------------------------------------------------------------------- #
+# Two-dimensional check of the stored direction and the second-step
+# correction (g_prev = (0, 1), g = (1, 0)). The descent identity
+# g^T d = -||g||^2 also holds for d = -g, so it cannot detect a lost
+# direction; these tests check the correction itself.
+# --------------------------------------------------------------------------- #
+def test_ttprp_stores_direction_and_applies_correction():
+    p = torch.zeros(2, requires_grad=True)
+    opt = build_optimizer("vttcg", "V0", [p], {"lr": 1e-3})
+    p.grad = torch.tensor([0.0, 1.0])
+    opt.step()
+    assert torch.allclose(opt.state[p]["D_prev"], torch.tensor([0.0, -1.0]))
+    p.grad = torch.tensor([1.0, 0.0])
+    opt.step()
+    # scalar inner products: beta = g^T y / |g_prev|^2 = 1, theta = g^T d_prev / |g_prev|^2 = 0
+    assert torch.allclose(opt.state[p]["D_prev"], torch.tensor([-1.0, -1.0]))
+
+
+def test_official_vttcg_loses_direction_and_cancels_elementwise():
+    p = torch.zeros(2, requires_grad=True)
+    opt = VTTCGOfficial([p], lr=1e-3)
+    p.grad = torch.tensor([0.0, 1.0])
+    opt.step()
+    assert torch.count_nonzero(opt.state[p]["mt"]) == 0      # direction not stored
+    # even with a known nonzero stored direction, the element-wise
+    # coefficients cancel and the applied direction is -g
+    opt.state[p]["mt"].copy_(torch.tensor([0.0, -1.0]))
+    opt.state[p]["og"].copy_(torch.tensor([0.0, 1.0]))
+    before = p.detach().clone()
+    p.grad = torch.tensor([1.0, 0.0])
+    opt.step()
+    delta = p.detach() - before
+    assert delta[0] < 0 and delta[1] == 0
