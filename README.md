@@ -18,6 +18,7 @@ cgablate/
   train.py        one training run: evaluation, rho and kappa logging, checkpoints for resuming
   study.py        equal-budget tuning, final multi-seed runs, fallback rule, paired tests with Holm correction
   experiments.py  all further experiments of the paper and the report (tables and figures)
+  revision2.py    additional experiments requested in the revision, and their analysis
 tests/
   test_optim.py   correctness tests of the optimizers and of kappa
 notebooks/
@@ -70,6 +71,23 @@ python -m cgablate.experiments report --root results
 | `momentum` | CIFAR-10, V1 with momentum at the V0 setting (Section 5.9) | about 3 h |
 | `budget` | Twice the tuning budget (Section 7) | about 12 h |
 | `report` | All tables and figures, written to `<root>/report/` | minutes |
+
+Additional experiments of the revision (`python -m cgablate.revision2 ... --root <results> --data <data>`):
+
+| Command | Paper |
+| --- | --- |
+| `matched` | V1 at the exact V0 setting for VTTCG and PVTTCG (Sections 5.4, 5.9) |
+| `scg_parts` | SCG with delta = 0 and with -delta (Sections 4.1, 5.4, 5.9) |
+| `interaction` | correction x projection on IMDb (Section 6) |
+| `momentum` | CIFAR-10 PVTTCG-V1 + momentum 0.5/0.9/0.95, tuned learning rate, seeds 3-4 (Section 5.9) |
+| `hessian` | kappa on several Hessian batches (Section 7) |
+| `control` | deterministic control with more seeds (Section 5.7) |
+| `horizon` | 5-epoch vs 20-epoch ranking of tuning trials (Section 7) |
+| `searchseeds` | tuning repeated with new search seeds (Section 5.8) |
+| `timing` | three timing repeats per configuration (Section 5.11) |
+| `analyze` | prints all numbers of the revision experiments |
+
+The per-seed JSON results used in the paper are in `cg_paper_results_20261230_0650.zip` (repository root).
 
 Times are summed training time; with two or three runs sharing the GPU the wall-clock time is lower. `samehp` and `momentum` need the tuned settings of `fast10` and `cifar10`, and `diagnostics`, `batch` and `budget` need those of `fast10`. All experiments are resumable: finished runs are skipped.
 
