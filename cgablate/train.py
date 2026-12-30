@@ -111,6 +111,19 @@ def fixed_batch(loader, n, device):
     return torch.cat(xs)[:n].to(device), torch.cat(ys)[:n].to(device)
 
 
+def offset_batch(loader, n, skip, device):
+    """Examples skip .. skip+n-1 of a loader in its iteration order."""
+    xs, ys, got = [], [], 0
+    for x, y in loader:
+        xs.append(x)
+        ys.append(y)
+        got += len(y)
+        if got >= skip + n:
+            break
+    return (torch.cat(xs)[skip:skip + n].to(device),
+            torch.cat(ys)[skip:skip + n].to(device))
+
+
 def _is_oom(err):
     return isinstance(err, torch.cuda.OutOfMemoryError) or "out of memory" in str(err).lower()
 
@@ -204,7 +217,7 @@ def run(task, method, variant, hp, seed, out, *, epochs=None, phase="tune",
         data_root="data", conj_every=500, subset=None, amp=True, device=None,
         workers=4, batch_size=None, ckpt_every=5, log=print,
         prune_dir=None, prune_after=2, prune_min_refs=3, schedule="cosine",
-        conj_topk=0, conj_iters=10, ynoise_every=0, conj_bs=None):
+        conj_topk=0, conj_iters=10, ynoise_every=0, conj_bs=None, conj_extra=0):
     """Train one configuration. With `prune_dir` (tuning only), the run stops
     early when, at epoch >= prune_after, its validation accuracy is below the
     median of the finished trials in that folder at the same epoch (median
@@ -244,6 +257,14 @@ def run(task, method, variant, hp, seed, out, *, epochs=None, phase="tune",
     track_conj = phase == "final" and conj_every > 0
     conj_batch = (fixed_batch(va, conj_bs or cfg["conj_bs"], device)
                   if track_conj or ynoise_every else None)
+    # optional extra Hessian batches (revision 2, comment M15): further disjoint
+    # validation batches and one fixed training batch, all in evaluation mode
+    extra_batches = []
+    if track_conj and conj_extra:
+        nb = conj_bs or cfg["conj_bs"]
+        for k in range(1, conj_extra + 1):
+            extra_batches.append((f"val{k}", offset_batch(va, nb, k * nb, device)))
+        extra_batches.append(("train", fixed_batch(tr, nb, device)))
 
     res = dict(task=task, method=method, variant=variant,
                config=config_name(method, variant), hp=hp, seed=seed,
@@ -326,6 +347,11 @@ def run(task, method, variant, hp, seed, out, *, epochs=None, phase="tune",
                         r1, conj_batch = _safe_conjugacy(model, params, conj_batch, u, w, log)
                     rec.update({f"step_{k}": v for k, v in (r1 or {}).items()})
                     rec["conj_batch"] = len(conj_batch[1])
+                    if extra_batches:
+                        rec["extra"] = []
+                        for lab, eb in extra_batches:
+                            r_e, _ = _safe_conjugacy(model, params, eb, u, w, log)
+                            rec["extra"].append(dict(batch=lab, **(r_e or {})))
                     del u, w
                     if isinstance(opt, UnifiedCG):
                         dirs = opt.directions()
@@ -436,6 +462,8 @@ def main():
                     help="also report kappa after projecting out the top-k Hessian eigenvectors")
     ap.add_argument("--ynoise-every", type=int, default=0,
                     help="measure the sampling noise in y_{t-1} every N steps")
+    ap.add_argument("--conj-extra", type=int, default=0,
+                    help="also measure kappa on N further validation batches and one training batch")
     a = ap.parse_args()
     hp = json.loads(a.hp)
     if a.lr is not None:
@@ -444,7 +472,8 @@ def main():
         phase=a.phase, data_root=a.data, conj_every=a.conj_every,
         subset=a.subset, amp=not a.no_amp, device=a.device, workers=a.workers,
         prune_dir=a.prune_dir, schedule=a.schedule, batch_size=a.batch_size,
-        conj_topk=a.conj_topk, ynoise_every=a.ynoise_every, conj_bs=a.conj_bs)
+        conj_topk=a.conj_topk, ynoise_every=a.ynoise_every, conj_bs=a.conj_bs,
+        conj_extra=a.conj_extra)
 
 
 if __name__ == "__main__":

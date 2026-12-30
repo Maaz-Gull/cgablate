@@ -651,8 +651,8 @@ def _fig_rho(pairs, rho, path):
     ax.set_xlim(min(xs) / 3, max(xs) * 10)
     lim = max(abs(pairs[m]["diff"][0]) + pairs[m]["diff"][1] for m in ms) * 1.15
     ax.set_ylim(-lim, lim)
-    ax.set_xlabel(r"$\rho$ = |conjugate correction| / |gradient|  (median, V0)")
-    ax.set_ylabel("V0 − V1 test accuracy (pp)")
+    ax.set_xlabel(r"$\rho = \Vert$conjugate correction$\Vert\,/\,\Vert g_t \Vert$  (median, V0)")
+    ax.set_ylabel("V0 − V1 test accuracy (pp),\nV1 learning rate retuned")
     ax.legend(loc="upper right", fontsize=7.5)
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
