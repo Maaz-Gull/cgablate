@@ -638,22 +638,22 @@ def _fig_rho(pairs, rho, path):
     fig, ax = plt.subplots(figsize=(4.6, 3.0))
     ax.axhline(0, color=INK2, lw=1)
     xs = [rho[m] for m in ms]
-    ax.errorbar(xs, [pairs[m]["diff"][0] for m in ms], yerr=[pairs[m]["diff"][1] for m in ms],
+    ax.errorbar(xs, [-pairs[m]["diff"][0] for m in ms], yerr=[pairs[m]["diff"][1] for m in ms],
                 fmt="o", color=C_ON, ms=6, lw=1.5, capsize=3, mec="white", mew=1.0, zorder=3,
                 label="all seeds (mean ± 95% CI)")
-    ax.scatter(xs, [pairs[m]["diff_ok"] for m in ms], marker="D", s=26, facecolor="white",
+    ax.scatter(xs, [-pairs[m]["diff_ok"] for m in ms], marker="D", s=26, facecolor="white",
                edgecolor=INK, lw=1.0, zorder=4, label="seeds where both trained")
     for m in ms:
         right = rho[m] < 0.1
-        ax.text(rho[m] * (1.6 if right else 0.62), pairs[m]["diff"][0], NICE[m], color=INK,
+        ax.text(rho[m] * (1.6 if right else 0.62), -pairs[m]["diff"][0], NICE[m], color=INK,
                 ha="left" if right else "right", va="center", fontsize=8.5)
     ax.set_xscale("log")
     ax.set_xlim(min(xs) / 3, max(xs) * 10)
     lim = max(abs(pairs[m]["diff"][0]) + pairs[m]["diff"][1] for m in ms) * 1.15
     ax.set_ylim(-lim, lim)
     ax.set_xlabel(r"$\rho = \Vert$conjugate correction$\Vert\,/\,\Vert g_t \Vert$  (median, V0)")
-    ax.set_ylabel("V0 − V1 test accuracy (pp),\nV1 learning rate retuned")
-    ax.legend(loc="upper right", fontsize=7.5)
+    ax.set_ylabel("V1 − V0 test accuracy (pp),\nV1 learning rate retuned")
+    ax.legend(loc="lower left", fontsize=7.5)
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
     fig.savefig(path[:-4] + ".png", dpi=110, bbox_inches="tight")
@@ -683,7 +683,7 @@ def _fig_kappa(runs, path):
         axes[0].axhspan(min(base), max(base), color="#e4e3df", alpha=0.9, zorder=1)
         axes[0].text(-0.45, min(base) - 0.01, f"baselines\n({min(base):.3f}–{max(base):.3f})",
                      fontsize=7, color=INK2, va="top")
-    axes[0].set_ylabel(r"median $\kappa$ (0 = conjugate, 1 = parallel)")
+    axes[0].set_ylabel(r"median curvature alignment $\kappa$")
     axes[0].legend(loc="lower left", fontsize=7.5)
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
